@@ -29,10 +29,6 @@ priv fn initialize_realm(mut rt: js.Runtime) {
     rt.host.clock.add("bindings", (now() - creating) / 1000)
 }
 
-/// What one task of a frame from elsewhere may take. In other browsers such a frame has a process of its own and the
-/// page doesn't notice when it is busy; here its work comes off the page's time.
-priv const GUEST_TASK_NS: u64 = 1_500_000_000
-
 /// Whether the current document is a frame of another origin than the page, one that a client isn't watching.
 priv fn guest(h: Host) -> bool {
     if h.view.parent == NO_SLOT || h.tools.on { return false }
@@ -111,8 +107,11 @@ priv fn execute_task(mut rt: js.Runtime, fresh: bool) -> bool {
         budget = std.num.max(budget, if own == 0 { t + 5_000_000_000 } else { std.num.min(own, t + 5_000_000_000) })
     }
     defer { if read { rt.end_read() } }
-    // Each one that is stopped halves it for the next: runaway frames together take less than twice the first share.
-    let share = if !read && guest(rt.host) { deadline_in((GUEST_TASK_NS >> std.num.min(rt.host.work.frames_cut.to_u64(), 5)) / 1_000_000) } else { 0 }
+    // Halve the share after each stopped frame, up to five reductions. The page deadline still wins.
+    let share = if !read && guest(rt.host) {
+        let ms = std.num.max(100u64, std.num.min(5000u64, rt.host.o.frame_task_ms))
+        deadline_in(ms >> std.num.min(rt.host.work.frames_cut.to_u64(), 5))
+    } else { 0 }
     let capped = share != 0 && (budget == 0 || share < budget)
     if capped { budget = share }
     rt.set_deadline(budget)

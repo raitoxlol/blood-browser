@@ -81,6 +81,15 @@ test "network idle thresholds are distinct" {
     assert read_until("networkidle2")? == .NetworkIdle2
 }
 
+test "frame task limits are optional and bounded" {
+    let defaults = read_request(.Screenshot, r#"{"html":"hello"}"#, "")?
+    assert defaults.job.frame_task_ms == 1500
+    let custom = read_request(.Screenshot, r#"{"html":"hello","frame_task_ms":5000}"#, "")?
+    assert Job.decode(custom.job.encode())?.frame_task_ms == 5000
+    assert refusal(.Screenshot, r#"{"html":"hello","frame_task_ms":99}"#, "").contains("frame_task_ms")
+    assert refusal(.Screenshot, r#"{"html":"hello","frame_task_ms":5001}"#, "").contains("frame_task_ms")
+}
+
 test "one-shot jobs default to settled; explicit lifecycle waits remain opt-in" {
     let defaults = Job {}
     assert defaults.until == .Settled

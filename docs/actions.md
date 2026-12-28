@@ -212,6 +212,19 @@ blood-browser eval https://example.test/a --html '<p>First</p>' --cookie-jar dem
 blood-browser eval https://example.test/b --html '<p>Second</p>' --cookie-jar demo.jar --script 'document.cookie'
 ```
 
+## Embedded forms that stop partway through
+
+If the output notes say `a frame took too long, its scripts were stopped`,
+increasing the delay after a click cannot restart those scripts. A script
+in a cross-origin frame normally gets up to 1500 ms per task. For a slow
+form, try `--frame-task-ms 4000` and `--settle-ms 15000` together.
+
+The CLI flag and service field `frame_task_ms` accept 100 to 5000 ms.
+Each frame stopped for exceeding its share halves the allowance for the
+next one, up to five reductions. The script and job deadlines still apply.
+This setting applies to one-shot jobs. Browser control sessions use their
+own scheduling.
+
 ## Pages that never settle
 
 `--settle-ms N` (service JSON: `"settle_ms": N`) defaults to **5000 ms**.

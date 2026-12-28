@@ -54,6 +54,7 @@ pub struct Job {
     /// document, selector or function is a failure.
     pub timeout_ms: u64 = 30_000
     pub settle_ms: u64 = 5000
+    pub frame_task_ms: u64 = 1500
     pub actions: Vec<Action> = []
     pub outputs: Vec<What> = []
 

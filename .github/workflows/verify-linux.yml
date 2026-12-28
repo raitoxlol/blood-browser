@@ -31,4 +31,4 @@ jobs:
       - name: Test page actions
         run: |
           export PATH="$HOME/.blood/bin:$PATH"
-          BLOOD_TEST_COHORT=1 BLOOD_TEST_VM=1 blood test app -k 'waiting for scripts after a click' -k 'network idle thresholds' -k 'iframe script navigates' -k 'render gives one snapshot'
+          BLOOD_TEST_COHORT=1 BLOOD_TEST_VM=1 blood test app -k 'frame task limits' -k 'waiting for scripts after a click' -k 'network idle thresholds' -k 'iframe script navigates' -k 'render gives one snapshot'

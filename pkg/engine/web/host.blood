@@ -72,6 +72,8 @@ pub struct PageOptions {
     pub check_layout: bool = false
     pub trace_layout: bool = false
     pub settle_ms: u64 = 5000
+    /// First task budget for an unwatched cross-origin frame. Later cutoffs reduce it.
+    pub frame_task_ms: u64 = 1500
     /// A later action or explicit wait can observe the passage of time.
     pub observe_wait: bool = false
     pub replay_io: bool = false
