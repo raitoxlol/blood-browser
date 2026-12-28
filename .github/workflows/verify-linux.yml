@@ -1,0 +1,34 @@
+name: Verify Linux browser
+on:
+  push:
+    branches: [build/linux-embedded-pages]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare compiler
+        run: |
+          packaging/ci/provision-compiler-memory.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y clang lld fonts-liberation
+      - name: Compile pinned Blood browser
+        run: |
+          BLOOD_QUERY_V2_COLD=1 ./install.sh build --prefix "$PWD/out"
+          sha256sum out/bin/blood-browser
+      - name: Run smoke tests
+        run: node tests/smoke/smoke.mjs "$PWD/out/bin/blood-browser" --js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-blood-browser
+          path: out/bin/blood-browser
+          retention-days: 3
+      - name: Test page actions
+        run: |
+          export PATH="$HOME/.blood/bin:$PATH"
+          BLOOD_TEST_COHORT=1 BLOOD_TEST_VM=1 blood test app -k 'waiting for scripts after a click' -k 'network idle thresholds' -k 'iframe script navigates' -k 'render gives one snapshot'
