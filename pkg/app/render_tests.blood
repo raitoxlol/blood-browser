@@ -520,6 +520,17 @@ test "waiting for scripts after a click paints the new frame" {
     }
 }
 
+test "frame task limits stop a runaway child before the page deadline" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // The default 1500 ms share would let this child exhaust the page's 700 ms.
+        let o = render(Job { what: .Screenshot, frame_task_ms: 100, settle_ms: 700, timeout_ms: 5000,
+            html: .Some("<title>parent</title><iframe sandbox=allow-scripts srcdoc='<script>for(;;);</script>'></iframe>") })
+        assert o.ok() && o.title == "parent"
+        assert o.notes.contains("a frame took too long, its scripts were stopped")
+        assert !o.notes.contains("page did not settle")
+    }
+}
+
 test "sandbox without allow-scripts suppresses child code without disabling the parent" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let o = render(Job { selector: "iframe", width: 100, height: 100, timeout_ms: 3000,
