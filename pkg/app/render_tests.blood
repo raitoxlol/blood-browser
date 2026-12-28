@@ -506,6 +506,20 @@ test "iframe script navigates its own document without replacing the parent" {
     }
 }
 
+test "waiting for scripts after a click paints the new frame" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let r = read_request(.Screenshot, r##"{
+            "html":"<button onclick=\"setTimeout(() => {let f=document.createElement('iframe'); f.srcdoc='<body style=background:red><input>'; f.style='border:none;width:80px;height:60px'; this.replaceWith(f)}, 30)\">Open</button>",
+            "selector":"iframe", "width":120, "height":100, "timeout_ms":3000,
+            "actions":[{"click":"button"},{"wait_until":"settled"}]
+        }"##, "")?
+        let o = render(Job.decode(r.job.encode())?)
+        assert o.ok()
+        let png = image.decode(o.body, image.Caps.default())?
+        assert png.pixels[0] == 255 && png.pixels[1] == 0 && png.pixels[2] == 0
+    }
+}
+
 test "sandbox without allow-scripts suppresses child code without disabling the parent" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let o = render(Job { selector: "iframe", width: 100, height: 100, timeout_ms: 3000,

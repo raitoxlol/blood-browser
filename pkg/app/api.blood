@@ -246,7 +246,7 @@ priv fn read_cookie(name: str, v: std.json.Value) -> Pair fails { ApiError } {
 }
 
 /// `{"click": "#go"}`, `{"type": "#q", "text": "hi"}`, `{"press": "Enter"}`, `{"wait_for": ".done"}`,
-/// `{"delay_ms": 100}` or `{"evaluate": "..."}`.
+/// `{"wait_until": "networkidle0"}`, `{"delay_ms": 100}` or `{"evaluate": "..."}`.
 priv fn read_action(v: std.json.Value) -> Action fails { ApiError } {
     if v is .Object { keys, .. } && keys.len() > 0 {
         let k: str = keys[0].clone()
@@ -266,13 +266,14 @@ priv fn read_action(v: std.json.Value) -> Action fails { ApiError } {
                 "click" => return .Click { selector: want_str(k, x)? }
                 "press" => return .Press { key: want_str(k, x)? }
                 "wait_for" | "wait-for" => return .WaitFor { selector: want_str(k, x)? }
+                "wait_until" => return .WaitUntil { condition: read_until(want_str(k, x)?)? }
                 "delay_ms" => return .Delay { ms: want_u64(k, x, false, 0, 600_000)? }
                 "evaluate" => return .Evaluate { source: want_str(k, x)? }
                 _ => ()
             }
         }
     }
-    fail bad("each action is an object with one of select, hover, scroll, \"click\", \"type\" and \"text\", \"press\", \"wait_for\", \"delay_ms\" or \"evaluate\"")
+    fail bad("each action is an object with one of select, hover, scroll, \"click\", \"type\" and \"text\", \"press\", \"wait_for\", \"wait_until\", \"delay_ms\" or \"evaluate\"")
 }
 
 priv const BLOCKABLE: [str; 5] = ["image", "font", "style", "script", "media"]

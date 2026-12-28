@@ -28,6 +28,7 @@ pub enum Action {
     Hover { selector: str }
     Scroll { selector: str, x: f64, y: f64 }
     WaitFor { selector: str }
+    WaitUntil { condition: Until }
     Delay { ms: u64 }
     Evaluate { source: str }
 }
