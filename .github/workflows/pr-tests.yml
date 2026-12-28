@@ -65,7 +65,10 @@ jobs:
           export BLOOD_SYSROOT
           BLOOD_CC="$GITHUB_WORKSPACE/packaging/glibc/clang"
           export BLOOD_CC
-          ./install.sh build
+          tests/buildtime/installer.sh
+          # This checkout is discarded. Skip writing the compiler's incremental
+          # cache even on hosted runners with fewer than eight CPUs.
+          BLOOD_QUERY_V2_COLD=1 ./install.sh build
           test -x "$HOME/.local/bin/blood-browser"
           "$HOME/.local/bin/blood-browser" version
 
