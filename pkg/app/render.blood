@@ -164,7 +164,17 @@ priv fn page_options(job: Job) -> web.PageOptions {
         width: size.w, height: size.h, scale: if job.what is .Pdf { 1.0 } else { job.scale.to_f32() }
         dark: job.dark, lcd_text: job.lcd_text, reduced_motion: job.reduced_motion, print: job.print_media || job.what is .Pdf, scripts: job.scripts
         observe_wait: !job.actions.is_empty() || job.advance_ms != 0 || job.delay_ms != 0 || !job.wait_function.is_empty() || !job.wait_selector.is_empty()
-        settle_ms: job.settle_ms, timings: job.timings, visuals: shot || probing, load_lazy: job.full_page || job.clip.is_some() || !job.selector.is_empty() || !job.actions.is_empty() || job.what is .Pdf, styles: job.scripts || !(job.what is .Html | .Metadata)
+        settle_ms: job.settle_ms, frame_task_ms: job.frame_task_ms, timings: job.timings, visuals: shot || probing, load_lazy: job.full_page || job.clip.is_some() || !job.selector.is_empty() || !job.actions.is_empty() || job.what is .Pdf, styles: job.scripts || !(job.what is .Html | .Metadata)
+    }
+}
+
+priv fn wait_condition(condition: Until) -> web.Wait {
+    match condition {
+        .Settled | .SettledVirtual => .Settled
+        .Load => .Load
+        .DomReady => .DomReady
+        .NetworkIdle => .NetworkIdle
+        .NetworkIdle2 => .NetworkIdle2
     }
 }
 
@@ -177,8 +187,7 @@ priv fn work(mut page: web.Page, job: Job, timezone: str) -> Output needs { std.
     } else {
         let _ = page.goto_timed(job.url, left(until))?
     }
-    let w: web.Wait = match job.until { .Settled | .SettledVirtual => .Settled, .Load => .Load, .DomReady => .DomReady, .NetworkIdle => .NetworkIdle, .NetworkIdle2 => .NetworkIdle2 }
-    page.wait(w, left(until)) catch {
+    page.wait(wait_condition(job.until), left(until)) catch {
         // What has loaded so far is still worth showing.
         web.LoadError { kind, message } if kind is .Timeout => { page.host.note(message); page.finish_document() }
         web.LoadError { kind, message } => fail web.LoadError { kind, message }
@@ -209,6 +218,7 @@ priv fn work(mut page: web.Page, job: Job, timezone: str) -> Output needs { std.
                 else { page.scroll_on(selector, x.to_f32(), y.to_f32())? }
             }
             .WaitFor(selector) => page.wait(.Selector(selector.clone()), left(until))?
+            .WaitUntil(condition) => page.wait(wait_condition(condition), left(until))?
             .Delay(ms) => page.wait(.Delay(ms), left(until))?
             .Evaluate(source) => page.execute(source)?
         }

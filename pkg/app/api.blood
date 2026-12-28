@@ -20,8 +20,8 @@ pub const MAX_PIXELS: f64 = 67_108_864.0
 priv fn bad(message: str) -> ApiError { ApiError { status: 400, code: "bad_request", message: base.own(message) } }
 
 /// The names a request body or query may use, for error messages.
-const FIELDS: [str; 60] = [
-    "url", "html", "json", "session", "timeout_ms", "settle_ms", "wait_until", "wait_for", "wait_function", "delay_ms", "advance_ms", "actions", "outputs"
+const FIELDS: [str; 61] = [
+    "url", "html", "json", "session", "timeout_ms", "settle_ms", "frame_task_ms", "wait_until", "wait_for", "wait_function", "delay_ms", "advance_ms", "actions", "outputs"
     "paper", "margin", "landscape", "print_background", "header_footer", "page_ranges"
     "width", "height", "scale", "viewport", "dark", "reduced_motion", "print_media", "javascript"
     "format", "text_aa", "fixed_font", "quality", "full_page", "selector", "clip", "transparent", "animations", "main_only", "prefer_markdown", "links", "images"
@@ -246,7 +246,7 @@ priv fn read_cookie(name: str, v: std.json.Value) -> Pair fails { ApiError } {
 }
 
 /// `{"click": "#go"}`, `{"type": "#q", "text": "hi"}`, `{"press": "Enter"}`, `{"wait_for": ".done"}`,
-/// `{"delay_ms": 100}` or `{"evaluate": "..."}`.
+/// `{"wait_until": "networkidle0"}`, `{"delay_ms": 100}` or `{"evaluate": "..."}`.
 priv fn read_action(v: std.json.Value) -> Action fails { ApiError } {
     if v is .Object { keys, .. } && keys.len() > 0 {
         let k: str = keys[0].clone()
@@ -266,13 +266,14 @@ priv fn read_action(v: std.json.Value) -> Action fails { ApiError } {
                 "click" => return .Click { selector: want_str(k, x)? }
                 "press" => return .Press { key: want_str(k, x)? }
                 "wait_for" | "wait-for" => return .WaitFor { selector: want_str(k, x)? }
+                "wait_until" => return .WaitUntil { condition: read_until(want_str(k, x)?)? }
                 "delay_ms" => return .Delay { ms: want_u64(k, x, false, 0, 600_000)? }
                 "evaluate" => return .Evaluate { source: want_str(k, x)? }
                 _ => ()
             }
         }
     }
-    fail bad("each action is an object with one of select, hover, scroll, \"click\", \"type\" and \"text\", \"press\", \"wait_for\", \"delay_ms\" or \"evaluate\"")
+    fail bad("each action is an object with one of select, hover, scroll, \"click\", \"type\" and \"text\", \"press\", \"wait_for\", \"wait_until\", \"delay_ms\" or \"evaluate\"")
 }
 
 priv const BLOCKABLE: [str; 5] = ["image", "font", "style", "script", "media"]
@@ -339,6 +340,7 @@ priv fn set_field(mut r: ApiRequest, name: str, v: std.json.Value, loose: bool) 
             if !session_ok(r.session) { fail bad("\"session\" is up to 128 letters, digits and -_.~") }
         }
         "settle_ms" => r.job.settle_ms = want_u64(name, v, loose, 1, 3_600_000)?
+        "frame_task_ms" => r.job.frame_task_ms = want_u64(name, v, loose, 100, 5000)?
         "timeout_ms" => r.job.timeout_ms = want_u64(name, v, loose, 1, 3_600_000)?
         "wait_until" => r.job.until = read_until(want_str(name, v)?)?
         "wait_for" | "wait_selector" => r.job.wait_selector = want_str(name, v)?

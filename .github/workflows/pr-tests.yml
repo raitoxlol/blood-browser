@@ -28,7 +28,7 @@ jobs:
   integration:
     needs: jog-access
     if: ${{ !cancelled() }}
-    runs-on: ${{ (github.event_name == 'merge_group' || needs.jog-access.outputs.eligible == 'true') && 'jog-max-8vcpu' || 'ubuntu-24.04' }}
+    runs-on: ${{ github.repository == 'context-dot-dev/blood-browser' && (github.event_name == 'merge_group' || needs.jog-access.outputs.eligible == 'true') && 'jog-max-8vcpu' || 'ubuntu-24.04' }}
     name: Build and integration tests
     timeout-minutes: 120
     steps:
@@ -65,7 +65,10 @@ jobs:
           export BLOOD_SYSROOT
           BLOOD_CC="$GITHUB_WORKSPACE/packaging/glibc/clang"
           export BLOOD_CC
-          ./install.sh build
+          tests/buildtime/installer.sh
+          # This checkout is discarded. Skip writing the compiler's incremental
+          # cache even on hosted runners with fewer than eight CPUs.
+          BLOOD_QUERY_V2_COLD=1 ./install.sh build
           test -x "$HOME/.local/bin/blood-browser"
           "$HOME/.local/bin/blood-browser" version
 
@@ -95,7 +98,7 @@ jobs:
   validate:
     needs: jog-access
     if: ${{ !cancelled() }}
-    runs-on: ${{ (github.event_name == 'merge_group' || needs.jog-access.outputs.eligible == 'true') && 'jog-max-8vcpu' || 'ubuntu-24.04' }}
+    runs-on: ${{ github.repository == 'context-dot-dev/blood-browser' && (github.event_name == 'merge_group' || needs.jog-access.outputs.eligible == 'true') && 'jog-max-8vcpu' || 'ubuntu-24.04' }}
     name: ${{ matrix.kind == 'check' && 'Workspace check' || 'Unit tests' }}
     timeout-minutes: 20
     strategy:

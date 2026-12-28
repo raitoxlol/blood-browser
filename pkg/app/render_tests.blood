@@ -506,6 +506,31 @@ test "iframe script navigates its own document without replacing the parent" {
     }
 }
 
+test "waiting for scripts after a click paints the new frame" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let r = read_request(.Screenshot, r##"{
+            "html":"<button onclick=\"setTimeout(() => {let f=document.createElement('iframe'); f.srcdoc='<body style=background:red><input>'; f.style='border:none;width:80px;height:60px'; this.replaceWith(f)}, 30)\">Open</button>",
+            "selector":"iframe", "width":120, "height":100, "timeout_ms":3000,
+            "actions":[{"click":"button"},{"wait_until":"settled"}]
+        }"##, "")?
+        let o = render(Job.decode(r.job.encode())?)
+        assert o.ok()
+        let png = image.decode(o.body, image.Caps.default())?
+        assert png.pixels[0] == 255 && png.pixels[1] == 0 && png.pixels[2] == 0
+    }
+}
+
+test "frame task limits stop a runaway child before the page deadline" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        // The default 1500 ms share would let this child exhaust the page's 700 ms.
+        let o = render(Job { what: .Screenshot, frame_task_ms: 100, settle_ms: 700, timeout_ms: 5000,
+            html: .Some("<title>parent</title><iframe sandbox=allow-scripts srcdoc='<script>for(;;);</script>'></iframe>") })
+        assert o.ok() && o.title == "parent"
+        assert o.notes.contains("a frame took too long, its scripts were stopped")
+        assert !o.notes.contains("page did not settle")
+    }
+}
+
 test "sandbox without allow-scripts suppresses child code without disabling the parent" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let o = render(Job { selector: "iframe", width: 100, height: 100, timeout_ms: 3000,

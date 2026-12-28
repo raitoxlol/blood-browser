@@ -73,6 +73,7 @@ priv fn page_spec() -> cli.Spec {
     option(mut s, "delay-ms", "", "Extra wait in milliseconds")
     option(mut s, "advance-ms", "", "Let this much page time pass after loading, without waiting for it: timers and script animations run")
     option(mut s, "settle-ms", "", "Soft limit on script settling, in milliseconds (5000)")
+    option(mut s, "frame-task-ms", "", "Cross-origin frame task limit in milliseconds, 100 to 5000 (1500)")
     option(mut s, "timeout", "", "Total timeout in milliseconds (30000)")
     option(mut s, "header", "H", "Name: value (repeatable)")
     option(mut s, "cookie", "b", "name=value (repeatable)")
@@ -143,7 +144,7 @@ priv struct Batch {
 
 priv fn batch(what: What, m: cli.Matches) -> Batch needs { std.sys.Fs } fails { ApiError, std.sys.IoError } {
     let r = ApiRequest { job: Job { what, native_depth: NATIVE_DEPTH } }
-    for name in ["paper","margin","page-ranges","html","width","height","scale","selector","format","text-aa","fixed-font","quality","animations","wait-until","wait-for","wait-function","delay-ms","advance-ms","settle-ms","timeout","header","cookie","user-agent","language","proxy","no-proxy","script","spec","clock-ms","seed","timezone"] {
+    for name in ["paper","margin","page-ranges","html","width","height","scale","selector","format","text-aa","fixed-font","quality","animations","wait-until","wait-for","wait-function","delay-ms","advance-ms","settle-ms","frame-task-ms","timeout","header","cookie","user-agent","language","proxy","no-proxy","script","spec","clock-ms","seed","timezone"] {
         let key = if name == "timeout" { "timeout_ms" } else { name.replace("-", "_") }
         for v in values(m, name) { set_field(mut r, key, .Str(v.clone()), true)? }
     }

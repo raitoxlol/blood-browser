@@ -81,6 +81,7 @@ elements. These are browser actions, not desktop input.
 | `{"hover":".menu"}` | Move the pointer to the element. |
 | `{"scroll":{"x":0,"y":400}}` | Wheel by CSS-pixel deltas at the viewport center. Add `"selector":".pane"` inside `scroll` to target a scroller. |
 | `{"wait_for":".done"}` | Wait for a matching element to exist. `wait-for` is also accepted. |
+| `{"wait_until":"networkidle0"}` | Check a [load or network condition](#choosing-the-initial-wait) at this point in the action list. |
 | `{"delay_ms":100}` | Run the event loop for 100 ms. |
 | `{"evaluate":"document.title = 'Updated'"}` | Execute JS in the current page; requires JavaScript enabled. |
 
@@ -89,6 +90,23 @@ The initial wait, optional top-level `wait_for`, `wait_function`, and
 depends on an earlier action. Actions do not automatically wait for unrelated
 fetches, animations or timers. `timeout_ms` (`--timeout`) bounds the job;
 the service also counts queue time.
+
+For example, a click can insert an empty frame while the form inside it
+is still loading. Wait for the frame to appear and its requests to finish
+before taking a picture.
+
+```sh
+blood-browser screenshot "$URL" --actions '[
+  {"click":"#open"},
+  {"wait_for":"iframe"},
+  {"wait_until":"networkidle0"}
+]' -o form.png
+```
+
+The action checks the current page. It does not reset the network's quiet
+interval or require a new navigation. A page that has already loaded can
+satisfy `load` immediately. Network silence alone cannot tell you whether
+the form succeeded. Check the output and any [cutoff notes](#pages-that-never-settle).
 
 ## Choosing the initial wait
 
@@ -193,6 +211,19 @@ in source control, or use one path from concurrent commands.
 blood-browser eval https://example.test/a --html '<p>First</p>' --cookie-jar demo.jar --script 'document.cookie="theme=dark; Path=/"'
 blood-browser eval https://example.test/b --html '<p>Second</p>' --cookie-jar demo.jar --script 'document.cookie'
 ```
+
+## Embedded forms that stop partway through
+
+If the output notes say `a frame took too long, its scripts were stopped`,
+increasing the delay after a click cannot restart those scripts. A script
+in a cross-origin frame normally gets up to 1500 ms per task. For a slow
+form, try `--frame-task-ms 4000` and `--settle-ms 15000` together.
+
+The CLI flag and service field `frame_task_ms` accept 100 to 5000 ms.
+Each frame stopped for exceeding its share halves the allowance for the
+next one, up to five reductions. The script and job deadlines still apply.
+This setting applies to one-shot jobs. Browser control sessions use their
+own scheduling.
 
 ## Pages that never settle
 
